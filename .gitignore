@@ -2,3 +2,7 @@ schema.sql
 demo-*
 mp-token.txt
 n8n-criar.py
+n8n-avisos.py
+*.txt
+*.env
+supabase-*
