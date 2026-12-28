@@ -23,7 +23,7 @@ function loginView(el, titulo) {
     const email = $('#em').value.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email)) { $('#msg').innerHTML = '<div class="err">Confira o e-mail.</div>'; return; }
     $('#go').disabled = true;
-    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0], shouldCreateUser: true } });
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
     $('#msg').innerHTML = error ? `<div class="err">${esc(error.message)}</div>` : '<div class="ok">Pronto! Abra o link que enviamos para o seu e-mail.</div>';
     $('#go').disabled = false;
   };
