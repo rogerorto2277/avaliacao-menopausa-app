@@ -35,7 +35,7 @@ async function render() {
   let html = `<h1>Sua avaliação, <em>etapa por etapa</em></h1><div class="card">${timeline(caso.status)}</div>`;
   if (!caso.pago) {
     html += `<div class="card"><h2>Pagamento</h2><p>Para começar, faça o pagamento da avaliação (${esc(AV.PRECO)}, pagamento único). O acesso é liberado automaticamente após a confirmação, usando este mesmo e-mail (<b>${esc(caso.email)}</b>).</p>
-      <p style="margin-top:14px"><a class="btn" href="${esc(AV.CHECKOUT_URL)}">Pagar minha avaliação</a> <button class="btn alt" id="rech">Já paguei</button></p></div>`;
+      <p style="margin-top:14px"><button class="btn" id="pagar">Pagar minha avaliação</button> <button class="btn alt" id="rech">Já paguei</button></p><div id="msg"></div><small>Pagamento seguro pelo Mercado Pago (Pix ou cartão).</small></div>`;
   } else if (caso.status === 'perfil') html += perfilForm();
   else if (caso.status === 'aguardando_pedido') html += espera('Estamos analisando o seu perfil', 'A equipe médica vai enviar o pedido de exames em breve. Avisaremos por e-mail.');
   else if (caso.status === 'exames') html += await examesView();
@@ -88,6 +88,14 @@ async function chatView() {
 function bind() {
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   on('#rech', render);
+  on('#pagar', async () => {
+    $('#pagar').disabled = true; $('#msg').innerHTML = '<small>Abrindo o pagamento…</small>';
+    try {
+      const r = await fetch(AV.PAGAR_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ caso_id: caso.id }) });
+      const j = await r.json();
+      if (j.init_point) location.href = j.init_point; else if (j.ja_pago) render(); else throw new Error(j.erro || 'falha');
+    } catch (e) { $('#msg').innerHTML = '<div class="err">Não foi possível abrir o pagamento agora. Tente novamente em instantes.</div>'; $('#pagar').disabled = false; }
+  });
   on('#env', async () => {
     const v = id => $(id).value.trim(), chk = n => [...document.querySelectorAll(`input[name=${n}]:checked`)].map(i => i.value);
     if (v('#nome').length < 5 || v('#whats').replace(/\D/g, '').length < 10 || !v('#idade') || !v('#mens')) return $('#msg').innerHTML = '<div class="err">Preencha nome, WhatsApp, idade e situação da menstruação.</div>';
