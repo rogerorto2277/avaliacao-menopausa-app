@@ -1,0 +1,50 @@
+@font-face{font-family:Inter;src:url(fonts/inter-400.woff2);font-weight:400}
+@font-face{font-family:Inter;src:url(fonts/inter-500.woff2);font-weight:500}
+@font-face{font-family:Inter;src:url(fonts/inter-600.woff2);font-weight:600}
+@font-face{font-family:Inter;src:url(fonts/inter-700.woff2);font-weight:700}
+@font-face{font-family:Playfair;src:url(fonts/playfair-600.woff2);font-weight:600}
+@font-face{font-family:Playfair;src:url(fonts/playfair-500-italic.woff2);font-weight:500;font-style:italic}
+:root{--g1:#12362C;--g2:#2A4E44;--gold:#EBD197;--gold2:#c9a85f;--cream:#f7f3ea;--ink:#1d2b26}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--cream);line-height:1.55;font-size:16px}
+h1,h2,h3{font-family:Playfair,Georgia,serif;color:var(--g1);font-weight:600;line-height:1.2}
+h1{font-size:30px}h2{font-size:24px;margin-bottom:10px}h3{font-size:18px}
+em{font-style:italic;color:var(--gold2)}
+.top{background:var(--g1);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+.top b{font-family:Playfair,serif;color:var(--gold);font-size:18px}
+.top a,.top button{color:var(--gold);background:none;border:0;font:inherit;font-size:14px;cursor:pointer}
+main{max-width:760px;margin:0 auto;padding:22px 16px 80px}
+.card{background:#fff;border:1px solid #e6dfcc;border-radius:16px;padding:20px;margin-top:16px}
+.btn{display:inline-block;background:var(--g1);color:var(--gold);border:0;border-radius:999px;padding:13px 26px;font:600 16px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.alt{background:#fff;color:var(--g1);border:1.5px solid var(--g1)}
+.btn.sm{padding:8px 16px;font-size:14px}
+label{display:block;font-weight:600;margin:16px 0 6px;font-size:15px}
+input[type=text],input[type=email],input[type=tel],input[type=number],select,textarea{width:100%;padding:12px 14px;border:1.5px solid #d9d2bd;border-radius:10px;font:inherit;background:#fff}
+textarea{min-height:110px;resize:vertical}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:8px 0}
+.chk input{margin-top:5px}
+.tl{list-style:none;padding:0;margin-top:8px}
+.tl li{display:flex;gap:12px;padding:9px 0;align-items:flex-start;color:#7d8a84}
+.tl .n{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid #cfc7ae;display:grid;place-items:center;font-weight:700;font-size:13px;background:#fff}
+.tl li.done{color:var(--g1)}.tl li.done .n{background:var(--g1);border-color:var(--g1);color:var(--gold)}
+.tl li.now{color:var(--ink);font-weight:600}.tl li.now .n{border-color:var(--gold2);background:var(--gold);color:var(--g1)}
+.tl small{display:block;font-weight:400;color:#6b766f;font-size:13px}
+.warn{border-left:4px solid var(--gold2);background:#fff8e1;padding:12px 16px;border-radius:8px;font-size:14.5px;margin-top:14px}
+.err{background:#fde8e8;color:#8a1f1f;padding:10px 14px;border-radius:8px;margin-top:12px;font-size:14.5px}
+.ok{background:#e6f4ec;color:#14532d;padding:10px 14px;border-radius:8px;margin-top:12px;font-size:14.5px}
+.chat{max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.msg{max-width:85%;padding:10px 14px;border-radius:14px;font-size:15px;white-space:pre-wrap}
+.msg.paciente{align-self:flex-end;background:var(--g1);color:#fff}
+.msg.medica{align-self:flex-start;background:#efe7d1}
+.msg small{display:block;opacity:.65;font-size:11px;margin-top:3px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--gold);color:var(--g1)}
+.plano{white-space:pre-wrap;font-size:16px;line-height:1.7}
+table{width:100%;border-collapse:collapse}
+td,th{padding:10px 8px;border-bottom:1px solid #eee;text-align:left;font-size:14.5px}
+tr.cl{cursor:pointer}tr.cl:hover{background:#faf6ea}
+.qa dt{font-weight:600;margin-top:10px;font-size:14px;color:var(--g2)}
+.qa dd{margin:2px 0 0}
+.hide{display:none}
+@media print{.top,.noprint{display:none!important}body{background:#fff}.card{border:0}}

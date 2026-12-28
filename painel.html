@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel da Dra.</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="shared.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>main{max-width:980px}</style>
+</head><body>
+<div class="top"><b>Painel · Avaliações</b><button id="sair" class="hide">Sair</button></div>
+<main id="app"><p>Carregando…</p></main>
+<script src="config.js"></script><script src="shared.js"></script>
+<script>
+const app = $('#app');
+const ROT = { perfil:'Preenchendo perfil', aguardando_pedido:'Analisar perfil e pedir exames', exames:'Aguardando exames da paciente', aguardando_plano:'Avaliar exames e escrever plano', plano_pronto:'Plano entregue' };
+let filtro = 'acao';
+
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return loginView(app, 'Entrar no painel');
+  $('#sair').classList.remove('hide'); $('#sair').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  const { data: med } = await sb.from('av_medicas').select('user_id').maybeSingle();
+  if (!med) { app.innerHTML = '<div class="card"><h2>Acesso restrito</h2><p>Esta conta não é de uma médica cadastrada.</p></div>'; return; }
+  lista();
+}
+
+async function lista() {
+  const { data } = await sb.from('av_casos').select('*').order('atualizado_em', { ascending: false });
+  const casos = data || [];
+  const acao = c => c.pago && (c.status === 'aguardando_pedido' || c.status === 'aguardando_plano');
+  const vis = casos.filter(c => filtro === 'acao' ? acao(c) : filtro === 'todos' ? true : c.status === filtro);
+  const nAcao = casos.filter(acao).length;
+  app.innerHTML = `<h1>Fila de <em>casos</em></h1>
+  <div class="row" style="margin-top:14px">
+    <button class="btn sm ${filtro === 'acao' ? '' : 'alt'}" data-f="acao">Precisam de ação (${nAcao})</button>
+    <button class="btn sm ${filtro === 'exames' ? '' : 'alt'}" data-f="exames">Aguardando exames</button>
+    <button class="btn sm ${filtro === 'plano_pronto' ? '' : 'alt'}" data-f="plano_pronto">Concluídos</button>
+    <button class="btn sm ${filtro === 'todos' ? '' : 'alt'}" data-f="todos">Todos</button></div>
+  <div class="card"><table><tr><th>Paciente</th><th>Etapa</th><th>Pago</th><th>Atualizado</th></tr>
+  ${vis.map(c => `<tr class="cl" data-id="${c.id}"><td>${esc(c.nome || c.email)}</td><td>${ROT[c.status]}</td><td>${c.pago ? '✓' : '—'}</td><td>${fmt(c.atualizado_em)}</td></tr>`).join('') || '<tr><td colspan="4">Nada por aqui.</td></tr>'}</table></div>`;
+  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filtro = b.dataset.f; lista(); });
+  app.querySelectorAll('tr.cl').forEach(r => r.onclick = () => caso(r.dataset.id));
+}
+
+async function caso(id) {
+  const { data: c } = await sb.from('av_casos').select('*').eq('id', id).single();
+  const { data: ex } = await sb.from('av_exames').select('*').eq('caso_id', id).order('criado_em');
+  const { data: ms } = await sb.from('av_mensagens').select('*').eq('caso_id', id).order('criado_em');
+  const p = c.perfil || {};
+  const links = [];
+  for (const e of ex || []) { const { data } = await sb.storage.from('av-exames').createSignedUrl(e.path, 600); links.push(`<li><a href="${data?.signedUrl || '#'}" target="_blank" rel="noopener">${esc(e.nome)}</a> <small>${fmt(e.criado_em)}</small></li>`); }
+  const qa = (k, v) => v && v.length ? `<dt>${k}</dt><dd>${esc(Array.isArray(v) ? v.join(', ') : v)}</dd>` : '';
+  app.innerHTML = `<p><button class="btn alt sm" id="volta">← Fila</button></p>
+  <h1 style="margin-top:12px">${esc(c.nome || c.email)} <span class="tag">${ROT[c.status]}</span></h1>
+  <small>${esc(c.email)} · WhatsApp ${esc(c.whatsapp || '—')} · criado ${fmt(c.criado_em)} · ${c.pago ? 'pago' : 'NÃO pago'}</small>
+  ${c.pago ? '' : '<p style="margin-top:10px"><button class="btn sm" id="liberar">Marcar como pago (manual)</button></p>'}
+  ${(p.alertas || []).length ? `<div class="warn"><b>Alertas marcados pela paciente:</b> ${esc(p.alertas.join('; '))}</div>` : ''}
+  <div class="card"><h2>Perfil de saúde</h2>${c.perfil ? `<dl class="qa">${qa('Idade', p.idade)}${qa('Menstruação', p.menstruacao)}${qa('Sintomas', p.sintomas)}${qa('Impacto no dia a dia', p.impacto)}${qa('Doenças', p.doencas)}${qa('Medicamentos/suplementos', p.medicamentos)}${qa('Alergias', p.alergias)}${qa('Família', p.familia)}${qa('Observações', p.observacoes)}${qa('Consentimento', fmt(c.consentimento_em))}</dl>` : '<small>Ainda não preenchido.</small>'}</div>
+  <div class="card"><h2>Pedido de exames</h2>
+    <textarea id="pedido" style="min-height:140px" placeholder="Lista de exames a solicitar e orientações de preparo">${esc(c.pedido_texto || '')}</textarea>
+    <p style="margin-top:10px"><button class="btn sm" id="salvaPed">Salvar rascunho</button>
+    ${c.status === 'aguardando_pedido' ? ' <button class="btn sm" id="envPed">Enviar pedido à paciente</button>' : ''}</p></div>
+  <div class="card"><h2>Exames enviados</h2><ul style="margin-left:18px">${links.join('') || '<li>Nenhum.</li>'}</ul></div>
+  <div class="card"><h2>Plano de tratamento</h2>
+    <textarea id="plano" style="min-height:260px" placeholder="Plano por escrito: avaliação, orientações, condutas, retorno e quando buscar atendimento presencial.">${esc(c.plano_texto || '')}</textarea>
+    <p style="margin-top:10px"><button class="btn sm" id="salvaPl">Salvar rascunho</button>
+    ${['aguardando_plano', 'plano_pronto'].includes(c.status) ? ` <button class="btn sm" id="envPl">${c.status === 'plano_pronto' ? 'Atualizar plano entregue' : 'Publicar plano para a paciente'}</button>` : ''}</p>
+    <div id="msg"></div></div>
+  <div class="card"><h2>Dúvidas</h2>${chatHTML(ms || [])}
+    <textarea id="resp" style="min-height:70px" placeholder="Responder à paciente"></textarea><p style="margin-top:10px"><button class="btn sm" id="send">Enviar resposta</button></p></div>`;
+  const on = (s, f) => { const el = $(s); if (el) el.onclick = f; };
+  const upd = async (patch, ok) => { const { error } = await sb.from('av_casos').update({ ...patch, atualizado_em: new Date().toISOString() }).eq('id', id); if (error) $('#msg') ? $('#msg').innerHTML = `<div class="err">${esc(error.message)}</div>` : alert(error.message); else ok ? ok() : caso(id); };
+  on('#volta', lista);
+  on('#liberar', () => upd({ pago: true, pago_em: new Date().toISOString() }));
+  on('#salvaPed', () => upd({ pedido_texto: $('#pedido').value }));
+  on('#envPed', () => { if (!$('#pedido').value.trim()) return alert('Escreva o pedido.'); if (confirm('Enviar o pedido de exames à paciente?')) upd({ pedido_texto: $('#pedido').value, status: 'exames' }); });
+  on('#salvaPl', () => upd({ plano_texto: $('#plano').value }));
+  on('#envPl', () => { if (!$('#plano').value.trim()) return alert('Escreva o plano.'); if (!confirm('Publicar o plano para a paciente? Você assume a responsabilidade médica pelo conteúdo.')) return;
+    const fim = c.duvidas_ate || new Date(Date.now() + AV.DIAS_DUVIDAS * 864e5).toISOString();
+    upd({ plano_texto: $('#plano').value, status: 'plano_pronto', duvidas_ate: fim }); });
+  on('#send', async () => { const t = $('#resp').value.trim(); if (!t) return; const { error } = await sb.from('av_mensagens').insert({ caso_id: id, autor: 'medica', texto: t }); if (error) alert(error.message); else caso(id); });
+}
+init();
+</script></body></html>
