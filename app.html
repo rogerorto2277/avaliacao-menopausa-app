@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minha avaliação · Dra. Patrícia Miranda</title>
+<meta name="robots" content="noindex"><meta name="theme-color" content="#12362C">
+<link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="stylesheet" href="shared.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head><body>
+<div class="top"><b>Dra. Patrícia Miranda</b><button id="sair" class="hide">Sair</button></div>
+<main id="app"><p>Carregando…</p></main>
+<script src="config.js"></script><script src="shared.js"></script>
+<script>
+const app = $('#app');
+let caso = null, user = null;
+
+const SINTOMAS = ['Ondas de calor','Suores noturnos','Insônia ou sono ruim','Alteração de humor','Ansiedade','Cansaço','Esquecimentos','Secura vaginal','Queda da libido','Dores nas articulações','Palpitações','Ganho de peso'];
+const ALERTAS = ['Sangramento depois da menopausa (12 meses sem menstruar)','Já tive câncer de mama, útero ou outro sensível a hormônios','Já tive trombose ou embolia','Tenho doença do coração ou AVC','Estou em tratamento ativo de doença grave'];
+
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return loginView(app, 'Acessar minha avaliação');
+  user = session.user; $('#sair').classList.remove('hide');
+  $('#sair').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  let { data } = await sb.from('av_casos').select('*').eq('user_id', user.id).order('criado_em', { ascending: false }).limit(1);
+  if (!data || !data.length) {
+    const r = await sb.from('av_casos').insert({ user_id: user.id, email: user.email }).select().single();
+    if (r.error) { app.innerHTML = `<div class="err">${esc(r.error.message)}</div>`; return; }
+    data = [r.data];
+  }
+  caso = data[0]; render();
+}
+
+async function render() {
+  const { data: fresh } = await sb.from('av_casos').select('*').eq('id', caso.id).single(); caso = fresh;
+  let html = `<h1>Sua avaliação, <em>etapa por etapa</em></h1><div class="card">${timeline(caso.status)}</div>`;
+  if (!caso.pago) {
+    html += `<div class="card"><h2>Pagamento</h2><p>Para começar, faça o pagamento da avaliação (${esc(AV.PRECO)}, pagamento único). O acesso é liberado automaticamente após a confirmação, usando este mesmo e-mail (<b>${esc(caso.email)}</b>).</p>
+      <p style="margin-top:14px"><button class="btn" id="pagar">Pagar minha avaliação</button> <button class="btn alt" id="rech">Já paguei</button></p><div id="msg"></div><small>Pagamento seguro pelo Mercado Pago (Pix ou cartão).</small></div>`;
+  } else if (caso.status === 'perfil') html += perfilForm();
+  else if (caso.status === 'aguardando_pedido') html += espera('Estamos analisando o seu perfil', 'A equipe médica vai enviar o pedido de exames em breve. Avisaremos por e-mail.');
+  else if (caso.status === 'exames') html += await examesView();
+  else if (caso.status === 'aguardando_plano') html += espera('A Dra. está avaliando os seus exames', 'Quando o plano estiver pronto, ele aparece aqui e avisamos por e-mail.');
+  else html += `<div class="card"><h2>Seu plano de tratamento</h2><div class="plano">${esc(caso.plano_texto)}</div>
+      <p class="noprint" style="margin-top:14px"><button class="btn alt sm" onclick="print()">Salvar / imprimir PDF</button></p></div>`;
+  if (caso.pago && caso.status !== 'perfil') html += await chatView();
+  html += `<div class="warn">Esta avaliação não substitui a consulta presencial e não atende urgências. Em caso de urgência, procure um serviço de saúde.</div>`;
+  app.innerHTML = html; bind();
+}
+
+const espera = (t, p) => `<div class="card"><h2>${t}</h2><p>${p}</p></div>`;
+
+function perfilForm() {
+  return `<div class="card"><h2>Perfil de saúde</h2><p>Responda com calma. Quanto mais completo, melhor a análise.</p>
+  <label>Nome completo</label><input type="text" id="nome" autocomplete="name">
+  <label>WhatsApp com DDD</label><input type="tel" id="whats" autocomplete="tel" placeholder="(71) 90000-0000">
+  <label>Idade</label><input type="number" id="idade" min="18" max="90">
+  <label>Situação da menstruação</label><select id="mens"><option value="">Selecione</option><option>Ainda menstruo regularmente</option><option>Ciclos irregulares</option><option>Sem menstruar há menos de 12 meses</option><option>Sem menstruar há 12 meses ou mais</option><option>Retirei o útero/ovários</option></select>
+  <label>Quais sintomas você sente?</label>${SINTOMAS.map(s => `<label class="chk"><input type="checkbox" name="sint" value="${s}"> ${s}</label>`).join('')}
+  <label>Como esses sintomas afetam o seu dia a dia?</label><textarea id="impacto"></textarea>
+  <label>Doenças que você tem ou já teve</label><textarea id="doencas" placeholder="Ex.: pressão alta, diabetes, tireoide..."></textarea>
+  <label>Medicamentos e suplementos que usa hoje</label><textarea id="meds"></textarea>
+  <label>Alergias</label><textarea id="alerg" style="min-height:70px"></textarea>
+  <label>Histórico na família (câncer, trombose, doença do coração, osteoporose)</label><textarea id="familia"></textarea>
+  <label>Marque se alguma situação se aplica a você</label>${ALERTAS.map(s => `<label class="chk"><input type="checkbox" name="alerta" value="${s}"> ${s}</label>`).join('')}
+  <div class="warn">Se marcar alguma das situações acima, a Dra. avaliará com cuidado extra e pode orientar atendimento presencial.</div>
+  <label>Algo mais que queira contar?</label><textarea id="obs"></textarea>
+  <label class="chk"><input type="checkbox" id="lgpd"> Li e concordo com o uso dos meus dados de saúde para esta avaliação, conforme a <a href="privacidade.html" target="_blank">política de privacidade</a> e a LGPD, e com a realização de atendimento à distância (telessaúde), ciente dos <a href="termos.html" target="_blank">termos de uso</a> e de que o serviço não substitui a consulta presencial.</label>
+  <div id="msg"></div><p style="margin-top:16px"><button class="btn" id="env">Enviar meu perfil</button></p></div>`;
+}
+
+async function examesView() {
+  const { data: ex } = await sb.from('av_exames').select('*').eq('caso_id', caso.id).order('criado_em');
+  return `<div class="card"><h2>Seu pedido de exames</h2><div class="plano">${esc(caso.pedido_texto || '')}</div></div>
+  <div class="card"><h2>Enviar resultados</h2><p>Faça os exames no laboratório de sua preferência e envie aqui as fotos ou PDFs dos resultados.</p>
+  <ul style="margin:12px 0 0 18px">${(ex || []).map(e => `<li>${esc(e.nome)} <small>${fmt(e.criado_em)}</small></li>`).join('') || '<li>Nenhum arquivo enviado ainda.</li>'}</ul>
+  <label>Adicionar arquivo (PDF ou imagem)</label><input type="file" id="arq" accept="application/pdf,image/*" multiple>
+  <div id="msg"></div><p style="margin-top:14px" class="row"><button class="btn alt" id="up">Enviar arquivo(s)</button>
+  <button class="btn" id="fim" ${ex && ex.length ? '' : 'disabled'}>Já enviei todos os exames</button></p></div>`;
+}
+
+async function chatView() {
+  const { data: m } = await sb.from('av_mensagens').select('*').eq('caso_id', caso.id).order('criado_em');
+  const aberto = !caso.duvidas_ate || new Date(caso.duvidas_ate) > new Date();
+  return `<div class="card"><h2>Dúvidas com a equipe</h2>${chatHTML(m || [])}
+  ${aberto ? `<textarea id="txt" style="min-height:70px" placeholder="Escreva a sua dúvida"></textarea><p style="margin-top:10px"><button class="btn sm" id="send">Enviar</button> ${caso.duvidas_ate ? `<small>Disponível até ${fmt(caso.duvidas_ate)}</small>` : ''}</p>` : '<small>O período de dúvidas terminou.</small>'}</div>`;
+}
+
+function bind() {
+  const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  on('#rech', render);
+  on('#pagar', async () => {
+    $('#pagar').disabled = true; $('#msg').innerHTML = '<small>Abrindo o pagamento…</small>';
+    try {
+      const r = await fetch(AV.PAGAR_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ caso_id: caso.id }) });
+      const j = await r.json();
+      if (j.init_point) location.href = j.init_point; else if (j.ja_pago) render(); else throw new Error(j.erro || 'falha');
+    } catch (e) { $('#msg').innerHTML = '<div class="err">Não foi possível abrir o pagamento agora. Tente novamente em instantes.</div>'; $('#pagar').disabled = false; }
+  });
+  on('#env', async () => {
+    const v = id => $(id).value.trim(), chk = n => [...document.querySelectorAll(`input[name=${n}]:checked`)].map(i => i.value);
+    if (v('#nome').length < 5 || v('#whats').replace(/\D/g, '').length < 10 || !v('#idade') || !v('#mens')) return $('#msg').innerHTML = '<div class="err">Preencha nome, WhatsApp, idade e situação da menstruação.</div>';
+    if (!$('#lgpd').checked) return $('#msg').innerHTML = '<div class="err">É preciso aceitar o termo para continuar.</div>';
+    const perfil = { idade: v('#idade'), menstruacao: v('#mens'), sintomas: chk('sint'), impacto: v('#impacto'), doencas: v('#doencas'), medicamentos: v('#meds'), alergias: v('#alerg'), familia: v('#familia'), alertas: chk('alerta'), observacoes: v('#obs') };
+    $('#env').disabled = true;
+    const { error } = await sb.rpc('av_enviar_perfil', { p_caso: caso.id, p_nome: v('#nome'), p_whats: v('#whats'), p_perfil: perfil });
+    if (error) { $('#msg').innerHTML = `<div class="err">${esc(error.message)}</div>`; $('#env').disabled = false; } else { scrollTo(0, 0); render(); }
+  });
+  on('#up', async () => {
+    const files = [...($('#arq').files || [])]; if (!files.length) return;
+    $('#up').disabled = true; $('#msg').innerHTML = '<small>Enviando…</small>';
+    for (const f of files) {
+      if (f.size > 15 * 1024 * 1024) { $('#msg').innerHTML = `<div class="err">${esc(f.name)} passa de 15 MB.</div>`; continue; }
+      const path = `${caso.id}/${Date.now()}-${f.name.replace(/[^\w.\-]/g, '_')}`;
+      const up = await sb.storage.from('av-exames').upload(path, f);
+      if (up.error) { $('#msg').innerHTML = `<div class="err">${esc(up.error.message)}</div>`; continue; }
+      await sb.from('av_exames').insert({ caso_id: caso.id, path, nome: f.name });
+    }
+    render();
+  });
+  on('#fim', async () => {
+    if (!confirm('Confirma que já enviou todos os exames? Depois disso a Dra. começa a avaliação.')) return;
+    const { error } = await sb.rpc('av_enviar_exames', { p_caso: caso.id });
+    if (error) $('#msg').innerHTML = `<div class="err">${esc(error.message)}</div>`; else render();
+  });
+  on('#send', async () => {
+    const t = $('#txt').value.trim(); if (!t) return;
+    const { error } = await sb.from('av_mensagens').insert({ caso_id: caso.id, autor: 'paciente', texto: t });
+    if (error) alert(error.message); else render();
+  });
+}
+sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_IN' && !user) init(); });
+init();
+if('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script><script src="pixel.js"></script>
+</body></html>
