@@ -1,6 +1,6 @@
 /* Meta Pixel com consentimento (LGPD). Preencha PIXEL_ID com o ID do pixel "Avaliacao". Vazio = nada carrega e nenhum aviso aparece. */
 (function(){
-  var PIXEL_ID = "";
+  var PIXEL_ID = "1475189748105343";
   var PRECO = 147;
   var KEY = "consent_ads_av";
   function ev(n,p){ if(window.fbq) fbq('track',n,p||{}); }
