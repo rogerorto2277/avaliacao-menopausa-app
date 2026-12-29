@@ -12,7 +12,7 @@
     if(/app\.html$/.test(path)){
       // volta do Mercado Pago com pagamento aprovado
       if(/[?&](collection_status|status)=approved/.test(location.search)){
-        var k='av_purchase_sent'; if(!sessionStorage.getItem(k)){ sessionStorage.setItem(k,'1'); ev('Purchase',{value:PRECO,currency:'BRL',content_name:'Avaliacao Dra Patricia'}); }
+        var k='av_purchase_sent'; if(!sessionStorage.getItem(k)){ sessionStorage.setItem(k,'1'); var m=location.search.match(/[?&]external_reference=([0-9a-f-]{36})/); if(window.fbq) fbq('track','Purchase',{value:PRECO,currency:'BRL',content_name:'Avaliacao Dra Patricia'},m?{eventID:'pur_'+m[1]}:{}); }
       }
       document.addEventListener('click',function(e){ if(e.target && e.target.id==='pagar') ev('InitiateCheckout',{value:PRECO,currency:'BRL',content_name:'Avaliacao Dra Patricia'}); });
     } else {
